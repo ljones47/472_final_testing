@@ -82,6 +82,7 @@
       <div><span style="width: 20px; height: 15px; background-color: #de2d2670;  margin-right: 2px; display: inline-block"></span> 8.57 - 10.88</div>
       <div><span style="width: 20px; height: 15px; background-color: #a50f1570;  margin-right: 2px; display: inline-block"></span> 10.89 - 13.20 </div>
       <div><span style="width: 20px; height: 15px; background-color: #730a0f70;  margin-right: 2px; display: inline-block"></span> 13.21 - 15.50</div>
+      <div><span style="width: 10px; height: 10px; border-radius: 10px; background-color: #631125; margin-left: 6px; margin-right: 6px; display: inline-block"></span> Industrial facilities</div>
       <div>PM2.5 (μg/m³)</div>
       <div class="bar"></div>
       <div><p style="white-space: pre-wrap;">2.1                                         15</p></div>
@@ -90,7 +91,6 @@
         <label id = "dataYear" for = "slider"></label>
         <input id = "slider" type = "range" min = "2002" max = "2020" step = "2" value = "2002" />
     <div class = "controls">
-      <span style="display: inline-block; width: 30px;"></span>
       <input type="number" min=0 max=60 id="pollutionLevel" placeholder="8">
       <button id="setPollutionLevel">Set pm2.5 level</button>
     </div>
@@ -106,13 +106,76 @@
         container: 'map',                 
         center: [-126.1, 54.8],    // longitude, latitude
         zoom: 4.2,
-        style: 'https://ljones47.github.io/472_final_testing/style.json',
+        style: 'http://localhost:8000/style.json',
         });
+
+    const demSource = new mlcontour.DemSource({
+        url: "pmtiles://https://h4rdworking.github.io/472-Final-Project/2002_AQ.pmtiles",
+        encoding: "mapbox",
+        minzoom: 1,
+        maxzoom: 9,
+        bounds: [-141.468349, 46.928644, -112.947844, 60.419916],
+        tileSize: 256,
+        worker: true,
+      });
 
     window.map = map;
 
+  var contourLine = 8;
+
   map.on('load', function () {
 
+  const setPMButton = document.getElementById('setPollutionLevel');
+        setPMButton.addEventListener('click', setPollutionFunction);
+    });
+
+  function setPollutionFunction() {
+      const boxEntry = document.getElementById('pollutionLevel');
+      contourLine = boxEntry.value;
+      console.log(contourLine);
+      if (map.getLayer('contour-input')) {
+        map.removeLayer('contour-input');
+      }
+
+      if (map.getSource('contours')) {
+        map.removeSource('contours');
+      }
+
+
+      demSource.setupMaplibre(maplibregl);
+      map.addSource("contours", {
+      type: "vector",
+      tiles: [
+        demSource.contourProtocolUrl({
+          // zoom: [minor interval, major interval] in meters
+          thresholds: {4.2: [contourLine,40]},
+          elevationKey: "ele",
+          levelKey: "level",
+          contourLayer: "contours",
+        }),
+      ],
+      minzoom: 1,
+      maxzoom: 9,
+      });
+      
+      map.addLayer({
+      id: "contour-input",
+      type: "line",
+      source: "contours",
+      "source-layer": "contours",
+      filter: ["==", ['get', 'ele'], contourLine],
+      paint: {
+        "line-color": "#27f5f2",
+        "line-width": ["match", ["get", "level"], 1, 5, 2],
+      }, // this guy on the other hand...
+    }),
+    "pm2002"
+      // map.setFilter('contour_input', ["==", ['get', 'ele'], contourLine]);
+      } // from my second exploratory lab
+
+  
+  
+  map.on('load', function () {
   const label = document.getElementById('dataYear');
   label.textContent = '2002'; 
 
@@ -250,20 +313,10 @@
 
    map.addSource('pm2002', {
       type: 'raster-dem',
-      url: 'pmtiles://https://h4rdworking.github.io/472-Final-Project/2002_rgb.pmtiles',
+      url: 'pmtiles://https://h4rdworking.github.io/472-Final-Project/2002_AQ.pmtiles',
       encoding: 'mapbox',
       tileSize: 256
     }); 
-
-    const demSource = new mlcontour.DemSource({
-        url: "pmtiles://https://h4rdworking.github.io/472-Final-Project/2002_rgb.pmtiles",
-        encoding: "mapbox",
-        minzoom: 1,
-        maxzoom: 10,
-        bounds: [-141.468349, 46.928644, -112.947844, 60.419916],
-        tileSize: 256,
-        worker: true,
-      });
 
     function symbolizeIntendedField(field) {
       return [
@@ -308,24 +361,7 @@ timeslider.addEventListener('input', () => {
       map.setLayoutProperty(String(Number(year) - 2), 'visibility', 'none');
     }
     })
-
-  demSource.setupMaplibre(maplibregl);
-
-    map.addSource("contours", {
-      type: "vector",
-      tiles: [
-        demSource.contourProtocolUrl({
-          // zoom: [minor interval, major interval] in meters
-          thresholds: {5: [0.1,40]},
-          elevationKey: "ele",
-          levelKey: "level",
-          contourLayer: "contours",
-        }),
-      ],
-      minzoom: 1,
-      maxzoom: 10,
-    });
-
+    /*
     map.addLayer({
       id: 'pm2002',
       type: 'color-relief',
@@ -333,24 +369,10 @@ timeslider.addEventListener('input', () => {
       paint: {
         'color-relief-color': [
         'interpolate', ['linear'], ['elevation'],
-        -0.001, 'rgba(0,0,0,0)',
+        0.00, 'rgba(0,0,0,0)',
         2.1, '#ffffff',
         15, '#000000']}}); // OKAY THIS ACTUALLY WORKS
-
- console.log("ARE YOU HERE?");
-
-    map.addLayer({
-      id: "contour-input",
-      type: "line",
-      source: "contours",
-      "source-layer": "contours",
-      filter: ["==", ['get', 'ele'], 7],
-      paint: {
-        "line-color": "#27f5f2",
-        "line-width": ["match", ["get", "level"], 1, 3, 0.5],
-      }, // this guy on the other hand...
-    }),
-    "pm2002"
+*/
   })
    
     </script>
